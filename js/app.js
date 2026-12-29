@@ -23,6 +23,7 @@ async function getSQL() {
 /* ---------- Navigation ---------- */
 const go = p => { location.hash = '#/' + p; };
 const back = (fallback = '') => history.length > 1 ? history.back() : go(fallback);
+let ready = false; // vrai une fois la base ouverte
 let leave = null; // nettoyage / enregistrement avant de quitter un écran
 const ROUTES = { '': decksView, study: studyView, add: addView, edit: editView, browse: browseView, stats: statsView, settings: settingsView, options: optionsView, types: typesView, type: typeView, help: helpView };
 async function route() {
@@ -31,8 +32,8 @@ async function route() {
   await rollDay(); const [name, ...args] = decodeURI(location.hash.slice(2)).split('/'); app.className = '';
   await (ROUTES[name] || decksView)(...args);
 }
-addEventListener('hashchange', guard(route));
-document.addEventListener('visibilitychange', guard(async () => { if (document.visibilityState === 'visible') { if (await rollDay() || !location.hash.slice(2)) await route(); } }));
+addEventListener('hashchange', guard(async () => { if (ready) await route(); }));
+document.addEventListener('visibilitychange', guard(async () => { if (ready && document.visibilityState === 'visible') { if (await rollDay() || !location.hash.slice(2)) await route(); } }));
 function screen(title, { tab, actions = [], backTo, content, big }) {
   const main = h('main', null, content);
   app.replaceChildren(h('header.top', { class: tab ? 'big' : '' }, backTo != null && iconBtn('back', 'Retour', () => back(backTo)), h('h1', null, title), actions), main,
@@ -427,6 +428,6 @@ function helpView() {
 
 /* ---------- Démarrage ---------- */
 (async () => {
-  try { await open(); applyTheme(); await route(); } catch (e) { console.error(e); app.replaceChildren(h('div.empty', null, h('h2', null, 'Impossible d’ouvrir les données'), h('p', null, 'Si tu es en navigation privée, ouvre l’app dans une fenêtre normale. ' + (e?.message || '')))); }
+  try { await open(); ready = true; applyTheme(); await route(); } catch (e) { console.error(e); app.replaceChildren(h('div.empty', null, h('h2', null, 'Impossible d’ouvrir les données'), h('p', null, 'Si tu es en navigation privée, ouvre l’app dans une fenêtre normale. ' + (e?.message || '')))); }
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
